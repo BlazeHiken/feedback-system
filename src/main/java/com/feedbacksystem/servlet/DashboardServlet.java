@@ -38,6 +38,7 @@ public class DashboardServlet extends HttpServlet {
 
         String role = (String) session.getAttribute("role");
         int userId = (int) session.getAttribute("user_id");
+        System.out.println("DashboardServlet: Processing for UserID=" + userId + ", Role=" + role);
 
         try {
             if ("STUDENT".equals(role)) {
@@ -55,6 +56,14 @@ public class DashboardServlet extends HttpServlet {
                 request.setAttribute("feedbacks", receivedFeedbacks);
                 request.getRequestDispatcher("teacher_dashboard.jsp").forward(request, response);
 
+            } else if ("HR".equals(role)) {
+                System.out.println("DashboardServlet: Forwarding to HR Dashboard");
+                request.getRequestDispatcher("hr_dashboard.jsp").forward(request, response);
+
+            } else if ("VISITOR".equals(role)) {
+                System.out.println("DashboardServlet: Forwarding to Visitor Dashboard");
+                request.getRequestDispatcher("visitor_dashboard.jsp").forward(request, response);
+
             } else if ("ADMIN".equals(role)) {
                 // Admins need: All feedbacks
                 List<Feedback> allFeedbacks = feedbackDAO.getAllFeedbacksForAdmin();
@@ -62,9 +71,12 @@ public class DashboardServlet extends HttpServlet {
                 request.getRequestDispatcher("admin_dashboard.jsp").forward(request, response);
 
             } else {
+                System.out.println("DashboardServlet: Unknown role " + role + ", redirecting to login");
                 response.sendRedirect("login.html");
             }
         } catch (SQLException e) {
+            e.printStackTrace();
+            System.err.println("DashboardServlet Error: " + e.getMessage());
             throw new ServletException("Database error in DashboardServlet", e);
         }
     }

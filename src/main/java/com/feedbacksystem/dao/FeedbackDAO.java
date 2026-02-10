@@ -8,6 +8,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 import com.feedbacksystem.model.Feedback;
+import com.feedbacksystem.model.Question;
 import com.feedbacksystem.util.DBConnection;
 
 public class FeedbackDAO {
@@ -67,16 +68,84 @@ public class FeedbackDAO {
         return list;
     }
 
-    public void saveFeedback(Feedback fb) throws SQLException {
-        String sql = "INSERT INTO feedback (user_id, target_teacher_id, content, feedback_type, status, visibility) VALUES (?, ?, ?, ?, 'SUBMITTED', 'PENDING')";
-
+    public List<Question> getQuestionsByRole(String role) throws SQLException {
+        List<Question> questions = new ArrayList<>();
+        String sql = "SELECT * FROM feedback_questions WHERE target_role = ? AND is_active = TRUE";
         try (Connection conn = DBConnection.getConnection();
                 PreparedStatement pstmt = conn.prepareStatement(sql)) {
-            pstmt.setInt(1, fb.getUserId());
-            pstmt.setInt(2, fb.getTargetTeacherId());
-            pstmt.setString(3, fb.getContent());
-            pstmt.setString(4, fb.getFeedbackType());
-            pstmt.executeUpdate();
+            pstmt.setString(1, role);
+            try (ResultSet rs = pstmt.executeQuery()) {
+                while (rs.next()) {
+                    Question q = new Question();
+                    q.setQuestionId(rs.getInt("question_id"));
+                    q.setQuestionText(rs.getString("question_text"));
+                    q.setTargetRole(rs.getString("target_role"));
+                    q.setAppliesToFeedbackType(rs.getString("applies_to_feedback_type"));
+                    questions.add(q);
+                }
+            }
+        }
+        return questions;
+    }
+
+    public void saveFeedback(Feedback fb, java.util.Map<Integer, Integer> ratings) throws SQLException {
+        String sqlFeedback = "INSERT INTO feedback (user_id, target_teacher_id, content, feedback_type, status, visibility) VALUES (?, ?, ?, ?, 'SUBMITTED', 'PENDING')";
+        String sqlRating = "INSERT INTO feedback_ratings (feedback_id, question_id, rating) VALUES (?, ?, ?)";
+
+        Connection conn = null;
+        PreparedStatement pstmtFeedback = null;
+        PreparedStatement pstmtRating = null;
+
+        try {
+            conn = DBConnection.getConnection();
+            conn.setAutoCommit(false); // Start transaction
+
+            // Insert Feedback
+            pstmtFeedback = conn.prepareStatement(sqlFeedback, java.sql.Statement.RETURN_GENERATED_KEYS);
+            pstmtFeedback.setInt(1, fb.getUserId());
+            if (fb.getTargetTeacherId() == 0) {
+                pstmtFeedback.setNull(2, java.sql.Types.INTEGER);
+            } else {
+                pstmtFeedback.setInt(2, fb.getTargetTeacherId());
+            }
+            pstmtFeedback.setString(3, fb.getContent());
+            pstmtFeedback.setString(4, fb.getFeedbackType());
+            pstmtFeedback.executeUpdate();
+
+            int feedbackId = 0;
+            try (ResultSet generatedKeys = pstmtFeedback.getGeneratedKeys()) {
+                if (generatedKeys.next()) {
+                    feedbackId = generatedKeys.getInt(1);
+                }
+            }
+
+            // Insert Ratings
+            if (ratings != null && !ratings.isEmpty() && feedbackId > 0) {
+                pstmtRating = conn.prepareStatement(sqlRating);
+                for (java.util.Map.Entry<Integer, Integer> entry : ratings.entrySet()) {
+                    pstmtRating.setInt(1, feedbackId);
+                    pstmtRating.setInt(2, entry.getKey());
+                    pstmtRating.setInt(3, entry.getValue());
+                    pstmtRating.addBatch();
+                }
+                pstmtRating.executeBatch();
+            }
+
+            conn.commit(); // Commit transaction
+
+        } catch (SQLException e) {
+            if (conn != null)
+                conn.rollback();
+            throw e;
+        } finally {
+            if (pstmtRating != null)
+                pstmtRating.close();
+            if (pstmtFeedback != null)
+                pstmtFeedback.close();
+            if (conn != null)
+                conn.setAutoCommit(true);
+            if (conn != null)
+                conn.close();
         }
     }
 

@@ -42,20 +42,25 @@ public class LoginServlet extends HttpServlet {
                 try (ResultSet rs = pstmt.executeQuery()) {
                     if (rs.next()) {
                         // Login Success
+                        String role = rs.getString("role");
+                        System.out.println("Login Successful: User=" + rs.getString("name") + ", Role=" + role);
+
                         HttpSession session = request.getSession();
                         session.setAttribute("user_id", rs.getInt("user_id"));
                         session.setAttribute("name", rs.getString("name"));
-                        session.setAttribute("role", rs.getString("role"));
+                        session.setAttribute("role", role);
 
                         response.sendRedirect("DashboardServlet");
                     } else {
                         // Login Failed
+                        System.out.println("Login Failed: Invalid email/password for " + email);
                         response.sendRedirect("login.html?error=invalid");
                     }
                 }
             }
         } catch (SQLException e) {
             e.printStackTrace();
+            System.out.println("Login Error: Database exception " + e.getMessage());
             response.sendRedirect("login.html?error=db");
         }
     }

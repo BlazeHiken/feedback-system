@@ -28,6 +28,12 @@
                                             class="align-middle">Dashboard</span>
                                     </a>
                                 </li>
+                                <li class="sidebar-item">
+                                    <a class="sidebar-link" href="FeedbackServlet?action=new">
+                                        <i class="align-middle" data-feather="edit"></i> <span class="align-middle">Add
+                                            Feedback</span>
+                                    </a>
+                                </li>
                             </ul>
                         </div>
                     </nav>

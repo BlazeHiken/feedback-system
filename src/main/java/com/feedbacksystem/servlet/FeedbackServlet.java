@@ -30,12 +30,37 @@ public class FeedbackServlet extends HttpServlet {
     protected void doGet(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException {
         String action = request.getParameter("action");
+        HttpSession session = request.getSession(false);
+
         if ("new".equals(action)) {
+            if (session == null || session.getAttribute("role") == null) {
+                response.sendRedirect("login.html");
+                return;
+            }
+
             try {
+                String role = (String) session.getAttribute("role");
+                System.out.println("FeedbackServlet: Fetching questions for role=" + role);
+
+                // Fetch dynamic questions for this role
+                List<com.feedbacksystem.model.Question> questions = feedbackDAO.getQuestionsByRole(role);
+                System.out.println("FeedbackServlet: Fetched " + questions.size() + " questions.");
+                request.setAttribute("questions", questions);
+
+                // Fetch teachers only if role is STUDENT (or maybe others if required)
+                // For now, let's keep it simple: Everyone can optionally select a teacher?
+                // Or maybe only students? The prompt implied different questions, but didn't
+                // say only students target teachers.
+                // However, "Target Teacher" is usually a student thing.
+                // Let's pass teachers list for everyone for now, the JSP can decide to show it
+                // or not.
                 List<User> teachers = userDAO.getAllTeachers();
                 request.setAttribute("teachers", teachers);
+
                 request.getRequestDispatcher("add_feedback.jsp").forward(request, response);
             } catch (SQLException e) {
+                e.printStackTrace();
+                System.err.println("FeedbackServlet Error in doGet: " + e.getMessage());
                 throw new ServletException(e);
             }
         }
@@ -53,19 +78,38 @@ public class FeedbackServlet extends HttpServlet {
 
         try {
             if ("submit".equals(action)) {
-                // Submit new feedback (Student)
+                // Submit new feedback
                 int userId = (int) session.getAttribute("user_id");
-                int teacherId = Integer.parseInt(request.getParameter("teacher_id"));
+
+                int teacherId = 0;
+                String teacherIdStr = request.getParameter("teacher_id");
+                if (teacherIdStr != null && !teacherIdStr.isEmpty()) {
+                    teacherId = Integer.parseInt(teacherIdStr);
+                }
+
                 String feedbackType = request.getParameter("feedback_type");
                 String content = request.getParameter("content");
 
                 Feedback fb = new Feedback();
                 fb.setUserId(userId);
-                fb.setTargetTeacherId(teacherId);
+                fb.setTargetTeacherId(teacherId); // 0 means no teacher
                 fb.setFeedbackType(feedbackType);
                 fb.setContent(content);
 
-                feedbackDAO.saveFeedback(fb);
+                // Collect Ratings
+                java.util.Map<Integer, Integer> ratings = new java.util.HashMap<>();
+                java.util.Enumeration<String> paramNames = request.getParameterNames();
+                while (paramNames.hasMoreElements()) {
+                    String paramName = paramNames.nextElement();
+                    if (paramName.startsWith("question_")) {
+                        String questionIdStr = paramName.substring("question_".length());
+                        int questionId = Integer.parseInt(questionIdStr);
+                        int ratingValue = Integer.parseInt(request.getParameter(paramName));
+                        ratings.put(questionId, ratingValue);
+                    }
+                }
+
+                feedbackDAO.saveFeedback(fb, ratings);
                 response.sendRedirect("DashboardServlet");
 
             } else if ("update_visibility".equals(action)) {

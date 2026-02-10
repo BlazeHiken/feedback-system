@@ -65,3 +65,13 @@ CREATE TABLE feedback_ratings (
 -- category removed for now, will be added later 
 ALTER TABLE feedback
 DROP COLUMN category_id;
+
+-- CHANGES FOR HR AND VISITOR ROLES
+ALTER TABLE users MODIFY COLUMN role ENUM('STUDENT', 'TEACHER', 'ADMIN', 'HR', 'VISITOR') NOT NULL;
+
+ALTER TABLE feedback_questions ADD COLUMN target_role ENUM('STUDENT', 'HR', 'VISITOR', 'TEACHER') DEFAULT 'STUDENT';
+
+ALTER TABLE feedback_questions
+ADD COLUMN applies_to_feedback_type
+ENUM('ACADEMIC', 'SYSTEM', 'GENERAL')
+NOT NULL DEFAULT 'ACADEMIC';
